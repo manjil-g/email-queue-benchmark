@@ -5,20 +5,23 @@ from datetime import timedelta
 
 SENT, RETRY, GIVE_UP, PAUSE = "sent", "try again", "give up", "pause"
 
-SLOW_DOWN = 421
-LOGIN_NEEDED = {530, 534, 535}
+ACCOUNT_CODES = {421, 530, 534, 535}  # "Slow down", then three ways of refusing a login.
 
 
 def what_next(error):
-    """Work out whether the problem is the moment, the email or our whole account."""
+    """Is the problem the moment, this email or our whole account?"""
     code = reply_code(error)
-    if isinstance(error, smtplib.SMTPAuthenticationError) or code == SLOW_DOWN or code in LOGIN_NEEDED:
-        return PAUSE  # Every other email would fail too, and more attempts could get the account blocked.
+    if code in ACCOUNT_CODES or isinstance(error, smtplib.SMTPAuthenticationError):
+        # Every other email would fail too, and more attempts could get us blocked.
+        return PAUSE
     if code and code >= 500:
-        return GIVE_UP  # A permanent refusal, such as an address that doesn't exist.
+        # A permanent refusal, such as an address that doesn't exist.
+        return GIVE_UP
     if isinstance(error, OSError):
-        return RETRY  # Timeouts, dropped connections and temporary refusals.
-    return GIVE_UP  # A bug in our own code. Waiting won't fix it.
+        # Timeouts, dropped connections and temporary refusals.
+        return RETRY
+    # A bug in our own code. Waiting won't fix it.
+    return GIVE_UP
 
 
 def reply_code(error):
