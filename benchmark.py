@@ -1,4 +1,4 @@
-"""Time both queue checks as the number of stored emails grows."""
+"""Time both queue checks as the number of stored emails grows, then measure the sent history."""
 import argparse
 import os
 import time
@@ -39,6 +39,21 @@ def compare(conn, runs):
         yield name, len(rows), megabytes(rows), median(timings[name])
 
 
+def history_size(conn, total, body_kb, keep_bodies):
+    """Fill the table with sent emails and return its size on disk in MB."""
+    set_up(conn, total, due=0, body_kb=body_kb)
+    conn.execute("UPDATE emails SET sent_at = now(), next_check_at = NULL")
+    if not keep_bodies:
+        conn.execute("UPDATE emails SET body = NULL")
+    conn.commit()
+    conn.autocommit = True
+    conn.execute("VACUUM FULL emails")  # Give the space from old row versions back to the disk.
+    conn.autocommit = False
+    size = conn.execute("SELECT pg_total_relation_size('emails')").fetchone()[0] / 1e6
+    conn.commit()
+    return size
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sizes", default="10,1000,10000", help="stored emails, separated by commas")
@@ -54,6 +69,12 @@ def main():
             for name, count, size_mb, ms in compare(conn, args.runs):
                 print(f"| {size:,} | {name} | {count:,} | {size_mb:.2f} MB | {ms:.1f} ms "
                       f"| {size_mb * CHECKS_PER_DAY / 1000:,.2f} GB |")
+
+        print("\n| Sent emails | Bodies kept | Bodies removed |")
+        print("| ---: | ---: | ---: |")
+        for size in map(int, args.sizes.split(",")):
+            kept, removed = (history_size(conn, size, args.body_kb, keep) for keep in (True, False))
+            print(f"| {size:,} | {kept:.2f} MB | {removed:.2f} MB |")
 
 
 if __name__ == "__main__":

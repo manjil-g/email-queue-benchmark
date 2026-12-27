@@ -1,19 +1,8 @@
 from datetime import datetime, timedelta, timezone
 
-import psycopg
-import pytest
-
-from benchmark import DATABASE_URL
 from queue_checks import mark_sent, read_due, read_everything, reschedule, set_up
 
 NOW = datetime.now(timezone.utc)
-
-
-@pytest.fixture
-def conn():
-    with psycopg.connect(DATABASE_URL) as connection:
-        set_up(connection, total=50, due=5, body_kb=1)
-        yield connection
 
 
 def ids(rows):
@@ -36,6 +25,12 @@ def test_an_empty_queue_reads_nothing(conn):
 def test_a_sent_email_is_not_picked_up_again(conn):
     mark_sent(conn, 1, NOW)
     assert ids(read_everything(conn, NOW)[0]) == ids(read_due(conn, NOW)[0]) == [2, 3, 4, 5]
+
+
+def test_a_sent_email_keeps_its_details_but_not_its_body(conn):
+    mark_sent(conn, 1, NOW)
+    row = conn.execute("SELECT recipient, subject, body, sent_at FROM emails WHERE id = 1").fetchone()
+    assert row == ("person1@example.com", "Message 1", None, NOW)
 
 
 def test_a_rescheduled_email_waits_for_its_new_time(conn):

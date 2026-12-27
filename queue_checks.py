@@ -51,9 +51,12 @@ def read_due(conn, now):
 
 
 def mark_sent(conn, email_id, now):
-    """Clear the next check in the same update, so a sent email can't be picked up twice."""
+    """Clear the next check in the same update, so a sent email can't be picked up twice.
+
+    The body goes too. It has been delivered, and it takes up most of the space.
+    """
     conn.execute(
-        "UPDATE emails SET sent_at = %s, next_check_at = NULL WHERE id = %s", (now, email_id)
+        "UPDATE emails SET sent_at = %s, next_check_at = NULL, body = NULL WHERE id = %s", (now, email_id)
     )
 
 
