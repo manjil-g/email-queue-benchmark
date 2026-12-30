@@ -2,9 +2,9 @@
 
 A background worker wakes up every 30 seconds and asks one question. **Are any emails due?**
 
-I [fixed a worker at Dodgems & Floss](https://manjilghale.com/work/email-worker/) that answered it by reading every email in full. Most services handled around 10 emails a day, so nobody would notice. One could add thousands.
+The simple way to answer is to read every email in full. With 10 emails, nobody would notice. With thousands, the worker spends its time reading emails that aren’t due.
 
-That code is private, so I built this small PostgreSQL version from scratch to show the ideas. It compares the two ways of checking, then uses the faster one in a worker that copes with failures. Every email in it is made up.
+I built this small PostgreSQL project to show the difference. It compares two ways of checking, then uses the faster one in a worker that copes with failures. Every email in it is made up. You can also [try the idea in your browser](https://manjilghale.com/work/email-worker/#demo).
 
 | File | What’s in it |
 | --- | --- |
@@ -35,7 +35,7 @@ The worker also removes the body once an email has been sent. That keeps a recor
 | 1,000 | 6.41 MB | 0.17 MB |
 | 10,000 | 63.64 MB | 1.36 MB |
 
-I ran this on an Apple M5 Pro with PostgreSQL 18 in Docker. Each time is the median of 20 runs. The daily figure multiplies one check by the 2,880 that happen in a day. How much space you save depends on the size of the bodies, which are 5 KB here. These numbers describe this benchmark. They aren’t measurements from the production system.
+I ran this on an Apple M5 Pro with PostgreSQL 18 in Docker. Each time is the median of 20 runs. The daily figure multiplies one check by the 2,880 that happen in a day. How much space you save depends on the size of the bodies, which are 5 KB here. Your numbers will differ on another computer.
 
 ## The two checks
 
